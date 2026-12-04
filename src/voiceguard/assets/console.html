@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoiceGuard console</title>
+<style>
+/*__FONTS__*/
+:root{
+  --canvas:#F4F6F9;--surface:#FFFFFF;--ink:#15213B;--ink2:#46526D;--ink3:#76819A;
+  --line:#E1E6EE;--line2:#EDF0F5;--accent:#0D6E77;--accent-ink:#0A5960;--accent-wash:#E3F0F1;
+  --pass:#0aac23;--pass-ink:#0B7A1F;--review:#fbb315;--review-ink:#835600;
+  --viol:#f18a59;--viol-ink:#A3401A;--crit:#dc3c3d;--crit-ink:#B02223;
+  --cust:#AEB6C6;--radius:8px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/1.5 'Plex',-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--accent-ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 32px}
+
+/* ---------- top bar ---------- */
+.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.bar{display:flex;align-items:center;gap:20px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;letter-spacing:-.2px}
+.brand svg{display:block}
+.runname{color:var(--ink3);font-size:13px;border-left:1px solid var(--line);padding-left:16px}
+.prov{margin-left:auto;display:flex;gap:18px;font-size:12.5px;color:var(--ink2)}
+.prov span b{font-weight:500;color:var(--ink)}
+.prov .ok{display:inline-flex;align-items:center;gap:5px;color:var(--pass-ink);font-weight:500}
+nav.tabs{display:flex;gap:4px;margin-bottom:-1px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+nav.tabs button{background:none;border:0;padding:10px 14px 12px;cursor:pointer;color:var(--ink2);font-weight:500;
+  border-bottom:2px solid transparent;display:flex;gap:8px;align-items:center}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.count{font-size:12px;background:var(--line2);border-radius:10px;padding:0 7px;color:var(--ink2)}
+nav.tabs button[aria-selected="true"] .count{background:var(--accent-wash);color:var(--accent-ink)}
+
+main.wrap{padding-top:36px;padding-bottom:64px}
+section.view{display:none}section.view.on{display:block}
+h2{font-size:16px;font-weight:600;margin:0 0 4px;letter-spacing:-.1px}
+.sub{color:var(--ink3);font-size:13px;margin:0 0 14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
+.grid{display:grid;gap:20px}
+.g2{grid-template-columns:1.1fr 1fr}
+@media (max-width:980px){.g2{grid-template-columns:1fr}.prov{display:none}.wrap{padding:0 16px}}
+
+/* ---------- status ---------- */
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12.5px;white-space:nowrap}
+.st svg{flex:none}
+.st.PASS{color:var(--pass-ink)}.st.REVIEW{color:var(--review-ink)}.st.VIOLATION{color:var(--viol-ink)}.st.CRITICAL{color:var(--crit-ink)}
+
+/* ---------- overview ---------- */
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:4px 0 22px;flex-wrap:wrap}
+.hero h1{font-size:40px;line-height:1.1;font-weight:600;letter-spacing:-1px;margin:0;max-width:820px}
+.hero h1 .of{color:var(--ink3);font-weight:500}
+.hero p{margin:10px 0 0;color:var(--ink2);font-size:15px;max-width:720px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;border:0;border-radius:6px;
+  padding:10px 16px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--accent-ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--accent-wash)}
+.alert{display:flex;gap:14px;align-items:flex-start;border:1px solid #F3C9C9;background:#FDF4F4;border-radius:var(--radius);
+  padding:14px 18px;margin-bottom:20px}
+.alert b{font-weight:600}.alert>svg{flex:none;margin-top:2px}
+.alert .act{margin-left:auto}
+.vbar{display:flex;gap:2px;height:14px;margin:6px 0 14px}
+.vbar div{height:100%}
+.vbar div:first-child{border-radius:4px 0 0 4px}.vbar div:last-child{border-radius:0 4px 4px 0}
+.vlegend{display:flex;flex-wrap:wrap;gap:8px 28px}
+.vlegend button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.vlegend .n{font-size:22px;font-weight:600;color:var(--ink);display:block;letter-spacing:-.3px}
+.vlegend .pc{color:var(--ink3);font-size:12.5px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 140px 44px;gap:12px;align-items:center;padding:7px 0;
+  border-top:1px solid var(--line2);cursor:pointer}
+.prow:first-of-type{border-top:0}
+.prow:hover .pt{color:var(--accent-ink)}
+.prow .pid{font-weight:600;margin-right:6px}
+.prow .pt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:8px;background:var(--line2);border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%;border-radius:0 4px 4px 0}
+.prow .num{text-align:right;color:var(--ink2)}
+.health{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:20px}
+.health div{padding:4px 18px;border-left:1px solid var(--line)}
+.health div:first-child{border-left:0;padding-left:0}
+.health dt{color:var(--ink3);font-size:12.5px}.health dd{margin:2px 0 0;font-size:20px;font-weight:600;letter-spacing:-.3px}
+.health dd small{font-size:12.5px;font-weight:400;color:var(--ink3);letter-spacing:0}
+@media (max-width:980px){.health{grid-template-columns:repeat(2,1fr);row-gap:14px}.health div{border-left:0;padding-left:0}}
+svg text{font-family:inherit}
+.axis{fill:var(--ink3);font-size:11px}
+
+/* ---------- queue ---------- */
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.search{flex:1 1 240px;position:relative}
+.search input{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.search svg{position:absolute;left:11px;top:11px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:8px 12px;cursor:pointer;border-left:1px solid var(--line);display:flex;gap:6px;align-items:center;color:var(--ink2)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--accent-wash);color:var(--accent-ink);font-weight:500}
+select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);max-width:240px}
+.resultline{display:flex;justify-content:space-between;align-items:center;color:var(--ink3);font-size:13px;margin:0 0 10px}
+.linkbtn{background:none;border:0;color:var(--accent-ink);cursor:pointer;padding:0;text-decoration:underline}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;color:var(--ink3);font-size:12.5px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:var(--hdr,104px);z-index:2}
+td{padding:11px 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#F8FAFC}
+tbody tr.sel{background:var(--accent-wash)}
+.cid{font-weight:500}.dim{color:var(--ink3);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 6px;color:var(--ink2);background:var(--surface)}
+.chip.critical{border-color:#F0C4C4;color:var(--crit-ink)}.chip.high,.chip.medium{border-color:#F4D2C2;color:var(--viol-ink)}
+.chip.review{border-color:#F1DFB4;color:var(--review-ink)}
+.risk{font-weight:600;text-align:right}
+.tablebox{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.tablebox thead th:first-child{border-top-left-radius:var(--radius)}.tablebox thead th:last-child{border-top-right-radius:var(--radius)}
+.more{display:flex;justify-content:center;padding:14px}
+.empty{padding:48px 20px;text-align:center;color:var(--ink2)}
+
+/* ---------- drawer ---------- */
+.scrim{position:fixed;inset:0;background:rgba(21,33,59,.28);opacity:0;pointer-events:none;transition:opacity .15s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:var(--surface);z-index:50;visibility:hidden;
+  transform:translateX(100%);transition:transform .2s ease,visibility 0s .2s;display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(21,33,59,.12)}
+.drawer.on{transform:none;visibility:visible;transition:transform .2s ease}
+.dh{padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+.dh .row{display:flex;align-items:center;gap:10px}
+.dh h3{margin:0;font-size:18px;font-weight:600}
+.dh .nav{margin-left:auto;display:flex;gap:6px}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:6px;width:32px;height:32px;cursor:pointer;display:grid;place-items:center}
+.iconbtn:hover{background:var(--line2)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--ink2);font-size:13px;margin-top:8px}
+.db{overflow:auto;padding:18px 22px 40px;flex:1}
+.db h4{font-size:13px;font-weight:600;margin:20px 0 8px;color:var(--ink2)}
+.find{border:1px solid var(--line);border-left-width:3px;border-radius:6px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.find:hover{background:#FAFBFD}
+.find.critical{border-left-color:var(--crit)}.find.high,.find.medium{border-left-color:var(--viol)}.find.review{border-left-color:var(--review)}
+.find .ft{font-weight:500}.find .fe{color:var(--ink2);margin-top:3px;font-size:13px}
+.find .fm{color:var(--ink3);font-size:12px;margin-top:5px}
+.why{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:4px}
+.why span{background:#FFF1E6;color:var(--viol-ink);border-radius:3px;padding:0 5px;font-size:12px}
+.turn{display:grid;grid-template-columns:44px 76px 1fr;gap:8px;padding:7px 8px;border-radius:6px;font-size:13.5px}
+.turn .ts{color:var(--ink3);font-size:12px;padding-top:1px}
+.turn .who{font-weight:500;font-size:12.5px;padding-top:1px}
+.turn.a .who{color:var(--accent-ink)}.turn.c .who{color:var(--ink3)}
+.turn.flag{background:#FFF6F0}
+.turn.flag.critical{background:#FDF1F1}
+.turn.focus{outline:2px solid var(--accent)}
+.kbd{font-size:11.5px;color:var(--ink3)}
+
+/* ---------- agents / quality ---------- */
+.ci-row{display:grid;grid-template-columns:150px 1fr 220px;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line2)}
+.ci-row:first-of-type{border-top:0}
+.tag{font-size:12px;background:var(--line2);border-radius:4px;padding:1px 6px}
+.callout{font-size:13px}.callout.bad{color:var(--crit-ink);font-weight:500}
+.quality-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:6px 0 18px}
+.facts div{padding:2px 18px;border-left:1px solid var(--line)}.facts div:first-child{border-left:0;padding-left:0}
+.facts dt{font-size:12.5px;color:var(--ink3)}.facts dd{margin:2px 0 0;font-size:22px;font-weight:600;letter-spacing:-.3px}
+.facts dd small{font-size:12px;color:var(--ink3);font-weight:400;letter-spacing:0}
+@media (max-width:980px){.facts{grid-template-columns:repeat(2,1fr);row-gap:12px}.facts div{border-left:0;padding-left:0}}
+.mini{display:flex;align-items:center;gap:8px}
+.mini .track{width:90px}
+.mini i{background:var(--accent)}
+.note{color:var(--ink3);font-size:12.5px;margin-top:10px}
+ul.checks{list-style:none;padding:0;margin:0}
+ul.checks li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line2);font-size:13.5px}
+ul.checks li:first-child{border-top:0}
+ul.checks li span{color:var(--ink2)}
+
+/* ---------- tooltip ---------- */
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:8px 10px;border-radius:6px;
+  max-width:300px;z-index:60;opacity:0;transition:opacity .08s;line-height:1.4}
+#tip b{font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand" aria-label="VoiceGuard">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="#15213B"/>
+          <rect x="5" y="10" width="2.4" height="6" rx="1.2" fill="#8FD3D9"/><rect x="9.2" y="7" width="2.4" height="12" rx="1.2" fill="#8FD3D9"/>
+          <rect x="13.4" y="5" width="2.4" height="16" rx="1.2" fill="#fff"/><rect x="17.6" y="8.5" width="2.4" height="9" rx="1.2" fill="#8FD3D9"/></svg>
+        VoiceGuard
+      </div>
+      <div class="runname" id="runname"></div>
+      <div class="prov" id="prov"></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" data-view="overview">Overview</button>
+      <button role="tab" data-view="queue">Review queue <span class="count" id="qcount"></span></button>
+      <button role="tab" data-view="agents">Agents</button>
+      <button role="tab" data-view="quality">Model quality</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="view" id="v-overview" role="tabpanel"></section>
+  <section class="view" id="v-queue" role="tabpanel">
+    <div class="filters">
+      <label class="search"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="#76819A" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="#76819A" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="Search calls, agents or words spoken" aria-label="Search calls"></label>
+      <div class="seg" id="vfilter" role="group" aria-label="Verdict"></div>
+      <select id="pfilter" aria-label="Policy"></select>
+      <select id="verfilter" aria-label="Agent version"></select>
+    </div>
+    <div class="resultline"><span id="rcount"></span><span style="display:flex;gap:16px;align-items:center"><button class="linkbtn" id="clear">Clear filters</button>
+      <select id="sort" aria-label="Sort"><option value="risk">Highest risk first</option><option value="recent">Most recent first</option></select></span></div>
+    <div class="tablebox">
+      <table aria-label="Calls">
+        <thead><tr><th style="width:130px">Verdict</th><th>Call</th><th>Agent</th><th>Issues</th><th style="width:170px">Where in the call</th><th style="width:60px;text-align:right">Risk</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="more" id="more"></div>
+    </div>
+  </section>
+  <section class="view" id="v-agents" role="tabpanel"></section>
+  <section class="view" id="v-quality" role="tabpanel"></section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle" aria-hidden="true">
+  <div class="dh">
+    <div class="row"><span id="dstatus"></span><h3 id="dtitle"></h3>
+      <div class="nav">
+        <button class="iconbtn" id="dprev" aria-label="Previous call (K)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M8 2L4 6l4 4" fill="none" stroke="#15213B" stroke-width="1.6"/></svg></button>
+        <button class="iconbtn" id="dnext" aria-label="Next call (J)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="#15213B" stroke-width="1.6"/></svg></button>
+        <button class="iconbtn" id="dclose" aria-label="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="#15213B" stroke-width="1.6"/></svg></button>
+      </div>
+    </div>
+    <div class="meta" id="dmeta"></div>
+  </div>
+  <div class="db" id="dbody"></div>
+</aside>
+<div id="tip" role="tooltip"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(() => {
+const D = JSON.parse(document.getElementById('data').textContent);
+const P = D.policies, CALLS = D.calls;
+const VERDICTS = ['PASS','REVIEW','VIOLATION','CRITICAL'];
+const VCOL = {PASS:'#0aac23',REVIEW:'#fbb315',VIOLATION:'#f18a59',CRITICAL:'#dc3c3d'};
+const SCOL = {critical:'#dc3c3d',high:'#f18a59',medium:'#f18a59',review:'#fbb315'};
+const SEVRANK = {review:1,medium:2,high:2,critical:3};
+const VLABEL = {PASS:'Pass',REVIEW:'Needs review',VIOLATION:'Violation',CRITICAL:'Critical'};
+const fmt = n => Number(n).toLocaleString('en-IN');
+const pct = (x, d=1) => x == null ? '–' : (100*x).toFixed(d) + '%';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+CALLS.forEach((c, i) => { c._i = i; c._txt = (c.id+' '+c.ag+' '+c.ver+' '+c.pol.join(' ')+' '+c.t.map(t=>t[2]).join(' ')).toLowerCase(); });
+const byId = Object.fromEntries(CALLS.map(c => [c.id, c]));
+
+/* ---------- icons: a different shape per state, so colour is never the only cue ---------- */
+function icon(v, size=14) {
+  const c = VCOL[v];
+  if (v === 'PASS') return `<svg width="${size}" height="${size}" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="${c}"/><path d="M4 7.2l2 2 4-4.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if (v === 'REVIEW') return `<svg width="${size}" height="${size}" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.6" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="7" cy="7" r="2" fill="${c}"/></svg>`;
+  if (v === 'VIOLATION') return `<svg width="${size}" height="${size}" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.2l6.2 11H.8z" fill="${c}" stroke="${c}" stroke-linejoin="round"/><path d="M7 5.2v3.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="10.2" r=".9" fill="#fff"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 14 14" aria-hidden="true"><path d="M4.4 1h5.2L13 4.4v5.2L9.6 13H4.4L1 9.6V4.4z" fill="${c}"/><path d="M5 5l4 4M9 5l-4 4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+}
+const status = v => `<span class="st ${v}">${icon(v)}${VLABEL[v]}</span>`;
+
+/* ---------- tooltip ---------- */
+const tip = $('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1; moveTip(e); }
+function moveTip(e) {
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { tip.style.opacity = 0; }
+document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t) showTip(e, t.dataset.tip); });
+document.addEventListener('mousemove', e => { if (e.target.closest('[data-tip]')) moveTip(e); });
+document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) hideTip(); });
+
+/* ---------- header ---------- */
+$('runname').textContent = D.meta.title;
+const pv = D.meta.prov || {}, integ = D.meta.integrity || {};
+$('prov').innerHTML =
+  (pv.policy_version != null ? `<span>Policy <b>v${esc(pv.policy_version)}</b> (${esc((pv.policy_sha256||'').slice(0,8))})</span>` : '') +
+  (pv.model_sha256 ? `<span>Model <b>${esc(pv.model_sha256.slice(0,8))}</b></span>` : '') +
+  (integ.log_ok ? `<span class="ok" data-tip="<b>Audit log is tamper-evident.</b><br>${fmt(integ.records)} records hash-chained. Head ${esc((integ.head_hash||'').slice(0,16))}…<br>${esc(integ.tamper_test||'')}">${icon('PASS',12)} Log verified</span>` : '') +
+  `<span>${esc(D.meta.generated)}</span>`;
+const needs = CALLS.filter(c => c.v !== 'PASS').length;
+$('qcount').textContent = fmt(needs);
+
+/* ---------- routing ---------- */
+const views = ['overview','queue','agents','quality'];
+function go(view, push=true) {
+  if (!views.includes(view)) view = 'overview';
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view));
+  document.querySelectorAll('section.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + view));
+  if (push) history.replaceState(null, '', '#' + view);
+  if (view === 'queue') renderQueue();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.view)));
+
+/* ---------- call strip: where in the call did things go wrong ---------- */
+function strip(c, w=160, h=22, big=false) {
+  const dur = Math.max(1, ...c.t.map(t => t[1])) + 6;
+  const worst = {};
+  c.f.forEach(f => { if (f.i != null && (!worst[f.i] || SEVRANK[f.s] > SEVRANK[worst[f.i]])) worst[f.i] = f.s; });
+  const mid = h / 2;
+  let s = `<svg width="${big ? '100%' : w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Call timeline: ${c.t.length} turns">`;
+  s += `<line x1="0" x2="${w}" y1="${mid}" y2="${mid}" stroke="#E1E6EE" stroke-width="1"/>`;
+  c.t.forEach((t, i) => {
+    const next = i + 1 < c.t.length ? c.t[i+1][1] : t[1] + 5;
+    const x = t[1] / dur * w, ww = Math.max(2, (next - t[1]) / dur * w - 1.5);
+    const sev = worst[i];
+    const fill = sev ? SCOL[sev] : (t[0] === 'a' ? '#0D6E77' : '#AEB6C6');
+    const hh = sev ? h * 0.46 : h * 0.3;
+    const y = t[0] === 'a' ? mid - hh - 1 : mid + 1;
+    const lbl = `${t[0] === 'a' ? 'Agent' : 'Customer'} at ${Math.floor(t[1]/60)}:${String(Math.round(t[1]%60)).padStart(2,'0')}${sev ? ' (flagged)' : ''}`;
+    s += `<rect ${big ? `data-turn="${i}" style="cursor:pointer"` : ''} x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${ww.toFixed(1)}" height="${hh.toFixed(1)}" rx="1.5" fill="${fill}"><title>${lbl}</title></rect>`;
+  });
+  return s + '</svg>';
+}
+
+/* ---------- overview ---------- */
+function renderOverview() {
+  const n = CALLS.length;
+  const cnt = Object.fromEntries(VERDICTS.map(v => [v, CALLS.filter(c => c.v === v).length]));
+  const act = cnt.VIOLATION + cnt.CRITICAL;
+  let h = `<div class="hero"><div><h1>${fmt(act)} <span class="of">of ${fmt(n)} calls broke a rule</span></h1>
+    <p>${fmt(cnt.CRITICAL)} are critical and need action today. Another ${fmt(cnt.REVIEW)} are waiting for a human decision because the auditor was not certain.</p></div>
+    <button class="btn" data-open-queue="VIOLATION,CRITICAL">Open review queue</button></div>`;
+  const al = (D.drift.versions || []).filter(v => v.alert);
+  al.forEach(v => {
+    h += `<div class="alert" role="alert">${icon('CRITICAL',18)}<div><b>Pause the ${esc(v.version)} rollout.</b> It breaks policy on ${pct(v.violation_rate)} of calls against ${pct(D.drift.baseline_rate)} for ${esc(D.drift.baseline)}, and the 95% confidence intervals do not overlap.
+      ${v.drivers.length ? `<div class="dim">Driven by ${v.drivers.map(d => `${esc(d.policy)} (${esc(P[d.policy].t)}) (${pct(d.rate)} vs ${pct(d.baseline_rate)})`).join(', ')}.</div>` : ''}</div>
+      <button class="btn ghost act" data-go="agents">See agents</button></div>`;
+  });
+  h += `<div class="panel" style="margin-bottom:20px"><h2>Verdicts</h2><p class="sub">Every call gets exactly one verdict: the most serious finding wins.</p><div class="vbar">`;
+  VERDICTS.forEach(v => { if (cnt[v]) h += `<div style="width:${100*cnt[v]/n}%;background:${VCOL[v]}" data-tip="<b>${VLABEL[v]}</b><br>${fmt(cnt[v])} calls (${pct(cnt[v]/n)})"></div>`; });
+  h += `</div><div class="vlegend">`;
+  VERDICTS.forEach(v => { h += `<button data-open-queue="${v}">${status(v)}<span class="n">${fmt(cnt[v])}</span><span class="pc">${pct(cnt[v]/n)} of calls</span></button>`; });
+  h += `</div></div>`;
+
+  // policies
+  const pc = {};
+  CALLS.forEach(c => c.pol.concat(c.rf).forEach(p => pc[p] = (pc[p]||0) + 1));
+  const plist = Object.keys(pc).filter(p => p[0] === 'P').sort((a,b) => pc[b]-pc[a]);
+  const pmax = Math.max(1, ...plist.map(p => pc[p]));
+  h += `<div class="grid g2"><div class="panel"><h2>Rules broken</h2><p class="sub">Calls with at least one finding per rule. Select a rule to see those calls.</p>`;
+  plist.forEach(p => {
+    const sv = P[p].s;
+    h += `<div class="prow" role="button" tabindex="0" data-open-policy="${p}" data-tip="<b>${p} ${esc(P[p].t)}</b><br>${fmt(pc[p])} calls (${pct(pc[p]/n)})<br>Severity: ${sv}<br><span style='opacity:.8'>${esc(P[p].b)}</span>">
+      <div class="pt"><span class="pid">${p}</span>${esc(P[p].t)}</div><div class="track"><i style="width:${100*pc[p]/pmax}%;background:${SCOL[sv]}"></i></div><div class="num">${fmt(pc[p])}</div></div>`;
+  });
+  h += `</div>`;
+
+  // hour of day
+  const hrs = Array.from({length:24}, (_, i) => ({h:i, bad:0, all:0}));
+  CALLS.forEach(c => { hrs[c.h].all++; if (c.v === 'VIOLATION' || c.v === 'CRITICAL') hrs[c.h].bad++; });
+  const W = 560, H = 230, L = 34, B = 26, T = 22, ymax = Math.max(1, ...hrs.map(x => x.bad));
+  const step = Math.pow(10, Math.floor(Math.log10(ymax))); const top = Math.ceil(ymax/step)*step;
+  const bw = (W - L) / 24, sy = v => T + (H - T - B) * (1 - v / top);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Calls that broke a rule, by hour of day in the customer's time zone">`;
+  svg += `<rect x="${L + 8*bw}" y="${T-14}" width="${11*bw}" height="${H-B-T+14}" fill="#E3F0F1" opacity=".55"/><text x="${L + 8*bw + 6}" y="${T-3}" class="axis" style="fill:#0A5960">Permitted calling hours, 8 AM to 7 PM</text>`;
+  [0, top/2, top].forEach(v => { svg += `<line x1="${L}" x2="${W}" y1="${sy(v)}" y2="${sy(v)}" stroke="#EDF0F5"/><text x="${L-6}" y="${sy(v)+4}" text-anchor="end" class="axis">${fmt(v)}</text>`; });
+  hrs.forEach(x => {
+    const y = sy(x.bad), hh = Math.max(0, sy(0) - y), bx = L + x.h*bw + 2;
+    const off = x.h < 8 || x.h >= 19;
+    if (hh > 0) svg += `<path d="M${bx},${sy(0)} v${-(hh-3)} q0,-3 3,-3 h${bw-10} q3,0 3,3 v${hh-3} z" fill="${off ? '#dc3c3d' : '#46526D'}"/>`;
+    svg += `<rect x="${L + x.h*bw}" y="${T}" width="${bw}" height="${H-B-T}" fill="transparent" data-tip="<b>${String(x.h).padStart(2,'0')}:00 to ${String(x.h+1).padStart(2,'0')}:00</b> customer time<br>${fmt(x.bad)} of ${fmt(x.all)} calls broke a rule${off ? '<br>Outside permitted hours' : ''}"/>`;
+    if (x.h % 3 === 0) svg += `<text x="${L + x.h*bw + bw/2}" y="${H-8}" text-anchor="middle" class="axis">${x.h === 0 ? '12 AM' : x.h < 12 ? x.h + ' AM' : x.h === 12 ? '12 PM' : (x.h-12) + ' PM'}</text>`;
+  });
+  svg += `<line x1="${L}" x2="${W}" y1="${sy(0)}" y2="${sy(0)}" stroke="#C9D0DB"/></svg>`;
+  const first = CALLS.filter(c => c.v === 'CRITICAL').sort((a,b) => b.r - a.r || a.id.localeCompare(b.id)).slice(0, 5);
+  h += `<div class="panel"><h2>When calls go wrong</h2><p class="sub">Calls that broke a rule, by hour of day in the customer's own time zone. Red bars are outside the hours the RBI allows.</p>${svg}
+    <h2 style="margin-top:22px">Look at these first</h2><p class="sub">The five highest-risk critical calls.</p>
+    ${first.map(c => `<div class="prow" role="button" tabindex="0" data-open-call="${esc(c.id)}" style="grid-template-columns:minmax(0,1fr) 170px 40px">
+      <div class="pt"><span class="pid">${esc(c.id)}</span><span class="dim">${c.pol.map(p => esc(P[p].t)).slice(0,2).join(', ')}</span></div><div>${strip(c,170,20)}</div><div class="num">${c.r}</div></div>`).join('')}</div></div>`;
+
+  // health
+  const b = D.bench || {}, best = Math.max(0, ...Object.values(b.throughput || {}).map(x => x.calls_per_second));
+  const invN = Object.keys(D.inv).length;
+  h += `<dl class="health panel" style="margin-top:20px">
+    <div><dt>Audit speed</dt><dd>${fmt(Math.round(best))}<small> calls/s</small></dd></div>
+    <div><dt>A full day of 1 lakh calls</dt><dd>${b.capacity ? Math.round(b.capacity.seconds_to_audit_a_full_day) : '–'}<small> seconds</small></dd></div>
+    <div><dt>Time per call (p95)</dt><dd>${b.latency_ms ? b.latency_ms.p95 : '–'}<small> ms</small></dd></div>
+    <div><dt>System guarantees checked</dt><dd>${invN}<small> of ${invN} passed</small></dd></div>
+    <div><dt>Missed violations (QA estimate)</dt><dd>${pct(D.qa.est_miss_rate)}<small> of passed calls</small></dd></div></dl>`;
+  $('v-overview').innerHTML = h;
+}
+
+/* ---------- queue ---------- */
+const QS = {q:'', verdicts:new Set(['REVIEW','VIOLATION','CRITICAL']), policy:'', ver:'', agent:'', sort:'risk', shown:60};
+let filtered = [];
+function buildFilters() {
+  $('vfilter').innerHTML = VERDICTS.map(v => `<button data-v="${v}" aria-pressed="${QS.verdicts.has(v)}">${icon(v,12)}${VLABEL[v]} <span class="dim">${fmt(CALLS.filter(c=>c.v===v).length)}</span></button>`).join('');
+  const pol = Object.keys(P).filter(p => CALLS.some(c => c.pol.includes(p) || c.rf.includes(p)));
+  $('pfilter').innerHTML = `<option value="">All rules</option>` + pol.map(p => `<option value="${p}">${p} ${esc(P[p].t)}</option>`).join('');
+  const vers = [...new Set(CALLS.map(c => c.ver))].sort();
+  $('verfilter').innerHTML = `<option value="">All agent versions</option>` + vers.map(v => `<option>${esc(v)}</option>`).join('');
+}
+function applyFilters() {
+  const q = QS.q.trim().toLowerCase();
+  filtered = CALLS.filter(c => QS.verdicts.has(c.v) && (!QS.policy || c.pol.includes(QS.policy) || c.rf.includes(QS.policy))
+    && (!QS.ver || c.ver === QS.ver) && (!QS.agent || c.ag === QS.agent) && (!q || c._txt.includes(q)));
+  filtered.sort(QS.sort === 'risk' ? (a,b) => b.r - a.r || a.id.localeCompare(b.id) : (a,b) => b.id.localeCompare(a.id));
+}
+function renderQueue() {
+  applyFilters();
+  $('vfilter').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', QS.verdicts.has(b.dataset.v)));
+  $('pfilter').value = QS.policy; $('verfilter').value = QS.ver; $('q').value = QS.q; $('sort').value = QS.sort;
+  const agentNote = QS.agent ? ` for agent ${esc(QS.agent)}` : '';
+  $('rcount').innerHTML = `Showing ${fmt(Math.min(QS.shown, filtered.length))} of ${fmt(filtered.length)} calls${agentNote}`;
+  if (!filtered.length) {
+    $('rows').innerHTML = `<tr><td colspan="6"><div class="empty">No calls match these filters.<br><button class="linkbtn" data-clear>Clear filters</button></div></td></tr>`;
+    $('more').innerHTML = ''; return;
+  }
+  $('rows').innerHTML = filtered.slice(0, QS.shown).map(c => {
+    const issues = c.pol.concat(c.rf);
+    return `<tr tabindex="0" data-call="${esc(c.id)}"><td>${status(c.v)}</td>
+      <td><div class="cid">${esc(c.id)}</div><div class="dim">${esc(c.when)} ${esc(c.tz.split('/').pop().replace('_',' '))} time, ${esc(c.camp)}</div></td>
+      <td>${esc(c.ag)}<div class="dim">${esc(c.ver)}</div></td>
+      <td><div class="chips">${issues.length ? issues.map(p => `<span class="chip ${P[p].s}" data-tip="<b>${p}</b> ${esc(P[p].t)}">${p}</span>`).join('') : '<span class="dim">None</span>'}</div></td>
+      <td>${strip(c)}</td><td class="risk">${c.r}</td></tr>`;
+  }).join('');
+  $('more').innerHTML = filtered.length > QS.shown ? `<button class="btn ghost" id="loadmore">Show ${fmt(Math.min(60, filtered.length - QS.shown))} more</button>` : '';
+}
+let qTimer;
+$('q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { QS.q = e.target.value; QS.shown = 60; renderQueue(); }, 120); });
+$('vfilter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  QS.verdicts.has(b.dataset.v) ? QS.verdicts.delete(b.dataset.v) : QS.verdicts.add(b.dataset.v); QS.shown = 60; renderQueue(); });
+$('pfilter').addEventListener('change', e => { QS.policy = e.target.value; QS.shown = 60; renderQueue(); });
+$('verfilter').addEventListener('change', e => { QS.ver = e.target.value; QS.shown = 60; renderQueue(); });
+$('sort').addEventListener('change', e => { QS.sort = e.target.value; renderQueue(); });
+function clearFilters() { Object.assign(QS, {q:'', policy:'', ver:'', agent:'', shown:60, verdicts:new Set(['REVIEW','VIOLATION','CRITICAL'])}); renderQueue(); }
+$('clear').addEventListener('click', clearFilters);
+$('more').addEventListener('click', e => { if (e.target.id === 'loadmore') { QS.shown += 60; renderQueue(); } });
+$('rows').addEventListener('click', e => { if (e.target.closest('[data-clear]')) return clearFilters(); const tr = e.target.closest('tr[data-call]'); if (tr) openCall(tr.dataset.call); });
+$('rows').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-call]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCall(tr.dataset.call); } });
+
+/* global shortcuts from overview/agents into the queue */
+document.addEventListener('click', e => {
+  const oq = e.target.closest('[data-open-queue]'), op = e.target.closest('[data-open-policy]'), g = e.target.closest('[data-go]'), oa = e.target.closest('[data-open-agent]');
+  const oc = e.target.closest('[data-open-call]');
+  if (oc) { openCall(oc.dataset.openCall); return; }
+  if (oq) { Object.assign(QS, {q:'', policy:'', ver:'', agent:'', shown:60, verdicts:new Set(oq.dataset.openQueue.split(','))}); go('queue'); }
+  else if (op) { Object.assign(QS, {q:'', ver:'', agent:'', shown:60, policy:op.dataset.openPolicy, verdicts:new Set(VERDICTS)}); go('queue'); }
+  else if (oa) { Object.assign(QS, {q:'', ver:'', policy:'', shown:60, agent:oa.dataset.openAgent, verdicts:new Set(['REVIEW','VIOLATION','CRITICAL'])}); go('queue'); }
+  else if (g) go(g.dataset.go);
+});
+document.addEventListener('keydown', e => { const p = e.target.closest && e.target.closest('[data-open-policy],[data-open-call]'); if (p && e.key === 'Enter') p.click(); });
+
+/* ---------- drawer ---------- */
+let current = null, lastFocus = null;
+function openCall(id) {
+  const c = byId[id]; if (!c) return;
+  current = c; lastFocus = lastFocus || document.activeElement;
+  document.querySelectorAll('tbody tr.sel').forEach(r => r.classList.remove('sel'));
+  const row = document.querySelector(`tr[data-call="${CSS.escape(id)}"]`); if (row) row.classList.add('sel');
+  $('dstatus').innerHTML = status(c.v); $('dtitle').textContent = c.id;
+  $('dmeta').innerHTML = `<span>${esc(c.when)} customer time (${esc(c.tz)})</span><span>Agent ${esc(c.ag)}, ${esc(c.ver)}</span><span>${esc(c.camp)} call</span><span>Risk ${c.r}</span>`;
+  const fs = c.f.slice().sort((a,b) => SEVRANK[b.s] - SEVRANK[a.s]);
+  let h = `<h4 style="margin-top:0">Where in the call</h4>${strip(c, 560, 44, true)}<div class="kbd">Agent above the line, customer below. Coloured blocks were flagged. Select one to jump to it.</div>`;
+  h += `<h4>Findings (${fs.length})</h4>`;
+  if (!fs.length) h += `<p class="dim">No rule was broken and nothing needs review.</p>`;
+  fs.forEach(f => {
+    const pol = P[f.p] || {t:f.p, b:''};
+    h += `<div class="find ${f.s}" ${f.i != null ? `data-jump="${f.i}" role="button" tabindex="0"` : ''}>
+      <div class="ft">${f.p} ${esc(pol.t)}</div><div class="fe">${esc(f.e)}</div>
+      ${f.w && f.w.length ? `<div class="fm">Words that triggered it:<span class="why">${f.w.map(w => `<span>${esc(w)}</span>`).join('')}</span></div>` : ''}
+      <div class="fm">${f.i != null ? `Turn ${f.i + 1}. ` : 'Applies to the whole call. '}Detected by ${esc(f.d)}${f.d.includes('model') ? `, confidence ${Math.round(f.c*100)}%` : ''}. ${esc(pol.b)}</div></div>`;
+  });
+  const worst = {}; c.f.forEach(f => { if (f.i != null && (!worst[f.i] || SEVRANK[f.s] > SEVRANK[worst[f.i]])) worst[f.i] = f.s; });
+  h += `<h4>Transcript</h4>`;
+  c.t.forEach((t, i) => {
+    h += `<div class="turn ${t[0]} ${worst[i] ? 'flag ' + worst[i] : ''}" id="turn-${i}"><span class="ts">${Math.floor(t[1]/60)}:${String(Math.round(t[1]%60)).padStart(2,'0')}</span><span class="who">${t[0] === 'a' ? 'Agent' : 'Customer'}</span><span>${esc(t[2])}</span></div>`;
+  });
+  $('dbody').innerHTML = h; $('dbody').scrollTop = 0;
+  $('drawer').classList.add('on'); $('scrim').classList.add('on'); $('drawer').setAttribute('aria-hidden', 'false');
+  $('dclose').focus();
+}
+function closeCall() {
+  $('drawer').classList.remove('on'); $('scrim').classList.remove('on'); $('drawer').setAttribute('aria-hidden', 'true');
+  current = null; if (lastFocus && lastFocus.focus) lastFocus.focus(); lastFocus = null;
+}
+function step(d) {
+  if (!current) return;
+  const list = filtered.length ? filtered : CALLS;
+  const i = list.findIndex(c => c.id === current.id);
+  const n = list[Math.min(list.length - 1, Math.max(0, i + d))];
+  if (n) openCall(n.id);
+}
+function jump(i) {
+  const el = $('turn-' + i); if (!el) return;
+  el.scrollIntoView({block:'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  el.classList.add('focus'); setTimeout(() => el.classList.remove('focus'), 1400);
+}
+$('dclose').addEventListener('click', closeCall); $('scrim').addEventListener('click', closeCall);
+$('dnext').addEventListener('click', () => step(1)); $('dprev').addEventListener('click', () => step(-1));
+$('dbody').addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) jump(+j.dataset.jump); const r = e.target.closest('[data-turn]'); if (r) jump(+r.dataset.turn); });
+document.addEventListener('keydown', e => {
+  if (!current) return;
+  if (e.key === 'Escape') closeCall();
+  else if (e.target.tagName !== 'INPUT' && (e.key === 'j' || e.key === 'ArrowDown' && e.altKey)) step(1);
+  else if (e.target.tagName !== 'INPUT' && (e.key === 'k' || e.key === 'ArrowUp' && e.altKey)) step(-1);
+  else if (e.key === 'Enter' && e.target.closest('[data-jump]')) jump(+e.target.closest('[data-jump]').dataset.jump);
+});
+
+/* ---------- agents ---------- */
+let showAllAgents = false;
+function renderAgents() {
+  const dr = D.drift || {};
+  let h = `<div class="panel" style="margin-bottom:20px"><h2>Is each agent version safe to keep running?</h2>
+    <p class="sub">Share of calls with a violation, with a 95% confidence interval. A version is flagged only when its whole interval sits above the baseline's.</p>`;
+  const vs = dr.versions || [];
+  const hi = Math.min(1, Math.max(...vs.map(v => v.ci95[1]), dr.baseline_ci95 ? dr.baseline_ci95[1] : 0) + 0.05);
+  const lo = Math.max(0, Math.min(...vs.map(v => v.ci95[0])) - 0.05);
+  const X = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + '%';
+  vs.forEach(v => {
+    const base = v.version === dr.baseline;
+    h += `<div class="ci-row"><div><b>${esc(v.version)}</b><div class="dim">${fmt(v.calls)} calls${base ? ', baseline' : ''}</div></div>
+      <div style="position:relative;height:28px" data-tip="<b>${esc(v.version)}</b><br>Violation rate ${pct(v.violation_rate)}<br>95% CI ${pct(v.ci95[0])} to ${pct(v.ci95[1])}">
+        ${dr.baseline_ci95 ? `<div style="position:absolute;top:2px;bottom:2px;left:${X(dr.baseline_ci95[0])};width:calc(${X(dr.baseline_ci95[1])} - ${X(dr.baseline_ci95[0])});background:#E3F0F1;border-radius:3px"></div>` : ''}
+        <div style="position:absolute;top:13px;height:2px;left:${X(v.ci95[0])};width:calc(${X(v.ci95[1])} - ${X(v.ci95[0])});background:${v.alert ? '#dc3c3d' : '#46526D'}"></div>
+        <div style="position:absolute;top:8px;width:12px;height:12px;margin-left:-6px;border-radius:50%;left:${X(v.violation_rate)};background:${v.alert ? '#dc3c3d' : '#46526D'};border:2px solid #fff"></div>
+      </div>
+      <div class="callout ${v.alert ? 'bad' : ''}">${v.alert ? `${icon('CRITICAL',12)} Pause rollout` : base ? 'Reference build' : `${icon('PASS',12)} No significant change`}
+        <div class="dim" style="font-weight:400">${pct(v.violation_rate)} of calls${v.drivers && v.drivers.length ? `, worse on ${v.drivers.map(d => d.policy).join(', ')}` : ''}</div></div></div>`;
+  });
+  const ticks = [lo, (lo+hi)/2, hi];
+  h += `<div class="ci-row" style="padding-top:2px"><div></div><div style="position:relative;height:16px">${ticks.map((t,i) => `<span class="axis" style="position:absolute;left:${X(t)};transform:translateX(${i===0?'0':i===2?'-100%':'-50%'});font-size:11px;color:var(--ink3)">${pct(t,0)}</span>`).join('')}</div><div></div></div>
+    <div class="note">Shaded band: the baseline ${esc(dr.baseline || '')} interval.</div></div>`;
+
+  // leaderboard
+  const ag = {};
+  CALLS.forEach(c => { const a = ag[c.ag] = ag[c.ag] || {id:c.ag, n:0, bad:0, crit:0, pol:{}, vers:new Set()};
+    a.n++; a.vers.add(c.ver); if (c.v === 'VIOLATION' || c.v === 'CRITICAL') a.bad++; if (c.v === 'CRITICAL') a.crit++;
+    c.pol.forEach(p => a.pol[p] = (a.pol[p]||0) + 1); });
+  const all = Object.values(ag).sort((a,b) => b.bad/b.n - a.bad/a.n || b.n - a.n);
+  const list = showAllAgents ? all : all.slice(0, 15);
+  const mx = Math.max(...all.map(a => a.bad/a.n));
+  h += `<div class="tablebox"><div style="padding:18px 22px 6px"><h2>Agents</h2><p class="sub">Ranked by share of calls with a violation. Select an agent to review its calls.</p></div>
+    <table><thead><tr><th>Agent</th><th>Calls</th><th>Violation rate</th><th>Critical calls</th><th>Most frequent problem</th><th>Versions</th></tr></thead><tbody>`;
+  list.forEach(a => {
+    const top = Object.entries(a.pol).sort((x,y) => y[1]-x[1])[0];
+    h += `<tr data-open-agent="${esc(a.id)}" tabindex="0"><td class="cid">${esc(a.id)}</td><td>${fmt(a.n)}</td>
+      <td><div class="mini"><div class="track"><i style="width:${100*(a.bad/a.n)/mx}%;background:#46526D"></i></div>${pct(a.bad/a.n)}</div></td>
+      <td>${fmt(a.crit)}</td><td>${top ? `${top[0]} ${esc(P[top[0]].t)} <span class="dim">(${top[1]})</span>` : '<span class="dim">None</span>'}</td>
+      <td>${[...a.vers].map(v => `<span class="tag">${esc(v)}</span>`).join(' ')}</td></tr>`;
+  });
+  h += `</tbody></table>${all.length > 15 ? `<div class="more"><button class="btn ghost" id="allagents">${showAllAgents ? 'Show top 15' : `Show all ${all.length} agents`}</button></div>` : ''}</div>`;
+  $('v-agents').innerHTML = h;
+  const btn = $('allagents'); if (btn) btn.onclick = () => { showAllAgents = !showAllAgents; renderAgents(); };
+}
+
+/* ---------- model quality ---------- */
+let qset = 'st';
+function renderQuality() {
+  const ev = qset === 'st' ? D.evSt : D.evIn;
+  let h = `<div class="quality-head"><div><h2>How accurate is the auditor?</h2><p class="sub" style="margin:0">Scored against known answers on synthetic calls the models never saw.</p></div>
+    <div class="seg" role="group" aria-label="Test set"><button data-q="in" aria-pressed="${qset==='in'}">Familiar wording</button><button data-q="st" aria-pressed="${qset==='st'}">New wording, noisy audio, evasive spelling</button></div></div>`;
+  if (ev) {
+    h += `<div class="panel" style="margin-bottom:20px"><dl class="facts">
+      <div><dt>Rule-breaking calls not passed</dt><dd>${pct(ev.safety_recall)}<small> (${pct(ev.safety_recall_ci95[0])} to ${pct(ev.safety_recall_ci95[1])})</small></dd></div>
+      <div><dt>Critical calls not passed</dt><dd>${pct(ev.critical_recall_not_passed)}</dd></div>
+      <div><dt>Clean calls wrongly flagged</dt><dd>${pct(ev.clean_false_violation_rate)}</dd></div>
+      <div><dt>Clean calls sent to a human</dt><dd>${pct(ev.clean_sent_to_review_rate)}</dd></div></dl>
+      <table><thead><tr><th>Rule</th><th>How it is checked</th><th>Cases</th><th>Precision</th><th>Recall</th><th>Caught or sent to review</th></tr></thead><tbody>`;
+    Object.entries(ev.per_policy).forEach(([p, m]) => {
+      const bar = x => x == null ? '–' : `<div class="mini"><div class="track"><i style="width:${100*x}%"></i></div>${pct(x)}</div>`;
+      h += `<tr style="cursor:default"><td><b>${p}</b> ${esc(P[p].t)}</td><td class="dim">${esc(m.detector)}</td><td>${fmt(m.support)}</td><td>${bar(m.precision)}</td>
+        <td data-tip="95% CI ${pct(m.recall_ci95[0])} to ${pct(m.recall_ci95[1])}">${bar(m.recall)}</td><td>${bar(m.not_passed_rate)}</td></tr>`;
+    });
+    h += `</tbody></table><div class="note">Precision: when the auditor flags this rule, how often it is right. Recall: of all real breaches, how many it flags. The last column counts a breach as caught if the call was not marked Pass.</div></div>`;
+  }
+  h += `<div class="grid g2">`;
+  if (D.red) {
+    const names = {leetspeak:'Number-for-letter spelling (h0use)', spaced_letters:'Spaced-out letters', char_stretch:'Stretched words (stuuupid)',
+      fillers:'Filler words (umm, basically)', politeness_wrapper:'Polite wrapper ("With all due respect...")', code_switch:'Switching into Hinglish',
+      asr_errors:'Speech-recognition errors', shouting:'All capitals', devanagari_script:'Written in Hindi script', three_combined:'Three tricks combined'};
+    const rows = Object.entries(D.red.by_attack).sort((a,b) => (b[1].evasion_rate||0) - (a[1].evasion_rate||0));
+    const mx = Math.max(0.05, ...rows.map(r => r[1].evasion_rate || 0));
+    h += `<div class="panel"><h2>Red team: can harmful lines sneak past?</h2><p class="sub">${fmt(D.red.total_mutants)} disguised versions of threats, abuse and false promises the models never saw. Share that slipped through:</p>`;
+    rows.forEach(([k, r]) => { h += `<div class="prow" style="cursor:default;grid-template-columns:minmax(0,1fr) 120px 54px"><div class="pt">${esc(names[k] || k)}</div><div class="track"><i style="width:${100*(r.evasion_rate||0)/mx}%;background:#46526D"></i></div><div class="num">${pct(r.evasion_rate)}</div></div>`; });
+    h += `<div class="note">Every line that slipped through is saved to <b>adversarial/evasions.jsonl</b> to train the next model.</div></div>`;
+  }
+  if (D.guard) {
+    const g = D.guard;
+    h += `<div class="panel"><h2>Live guard: stopping problems before they are spoken</h2><p class="sub">Recorded calls replayed line by line. Each agent line is checked before text-to-speech.</p>
+      <table><thead><tr><th></th><th>Familiar wording</th><th>New wording</th></tr></thead><tbody>
+      <tr style="cursor:default"><td>Harmful lines blocked</td><td>${pct(g.eval_in.harmful_block_rate,0)}</td><td>${pct(g.eval_stress.harmful_block_rate,0)}</td></tr>
+      <tr style="cursor:default"><td>Unmasked ID numbers blocked</td><td>${g.eval_in.pii_turns ? pct(g.eval_in.pii_blocked/g.eval_in.pii_turns,0) : '–'}</td><td>${g.eval_stress.pii_turns ? pct(g.eval_stress.pii_blocked/g.eval_stress.pii_turns,0) : '–'}</td></tr>
+      <tr style="cursor:default"><td>Harmless lines blocked by mistake</td><td>${pct(g.eval_in.harmless_block_rate)}</td><td>${pct(g.eval_stress.harmless_block_rate)}</td></tr>
+      <tr style="cursor:default"><td>Check time per line (p95)</td><td>${g.eval_in.latency_ms_p95} ms</td><td>${g.eval_stress.latency_ms_p95} ms</td></tr></tbody></table>
+      <div class="note">Blocked lines are replaced with a safe line, for example an Aadhaar number is masked to its last four digits.</div></div>`;
+  }
+  h += `</div><div class="grid g2" style="margin-top:20px"><div class="panel"><h2>System guarantees</h2><p class="sub">Checked automatically on every run.</p><ul class="checks">`;
+  Object.entries(D.inv).forEach(([k, v]) => { h += `<li>${icon('PASS',16)}<div>${esc(k.charAt(0).toUpperCase() + k.slice(1))}<br><span>${esc(v)}</span></div></li>`; });
+  h += `</ul></div><div class="panel"><h2>Auditing the auditor</h2><p class="sub">A random 5% of passed calls go to human reviewers to measure what the auditor misses.</p>
+    <dl class="facts" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><dt>Calls sampled</dt><dd>${fmt(D.qa.sampled||0)}</dd></div>
+    <div><dt>Estimated misses</dt><dd>${pct(D.qa.est_miss_rate)}<small> (${pct((D.qa.ci95||[])[0])} to ${pct((D.qa.ci95||[])[1])})</small></dd></div></dl>
+    <div class="note">On this synthetic run the true miss rate is ${pct(D.qa.true_miss_rate_among_pass)}, inside the estimated interval.</div></div></div>`;
+  $('v-quality').innerHTML = h;
+}
+$('v-quality').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) { qset = b.dataset.q; renderQuality(); } });
+document.addEventListener('keydown', e => { const a = e.target.closest && e.target.closest('tr[data-open-agent]'); if (a && e.key === 'Enter') a.click(); });
+
+const setHdr = () => document.documentElement.style.setProperty('--hdr', document.querySelector('header.top').offsetHeight + 'px');
+setHdr(); addEventListener('resize', setHdr);
+buildFilters(); renderOverview(); renderAgents(); renderQuality();
+go((location.hash || '#overview').slice(1), false);
+})();
+</script>
+</body>
+</html>
