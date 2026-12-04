@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docker-end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image (hash-pinned dependencies)
+        run: docker build -t voiceguard .
+
+      - name: One-command run must finish within 3 minutes
+        run: |
+          mkdir -p output && chmod 777 output
+          start=$(date +%s)
+          timeout 180 docker run --rm -v "$PWD/output:/app/output" voiceguard
+          echo "end-to-end run took $(( $(date +%s) - start )) seconds"
+
+      - name: Automated test suite (unit, invariant, adversarial, quality floors)
+        run: docker run --rm --entrypoint python voiceguard -m pytest
+
+      - name: Keep the dashboard and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: voiceguard-output
+          path: |
+            output/dashboard.html
+            output/report.json
