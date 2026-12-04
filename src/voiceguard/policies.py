@@ -85,11 +85,14 @@ class Finding:
     evidence: str
     detector: str            # rule | model | extractor | system
     confidence: float = 1.0
+    label: str | None = None     # model label behind the finding (for explanations)
+    why: tuple = ()              # words that pushed the model towards this label
 
     def as_dict(self) -> dict:
         return {"policy_id": self.policy_id, "title": self.title, "severity": self.severity,
                 "turn_idx": self.turn_idx, "evidence": self.evidence,
-                "detector": self.detector, "confidence": round(self.confidence, 4)}
+                "detector": self.detector, "confidence": round(self.confidence, 4),
+                "why": list(self.why)}
 
 
 def redact(text: str, hits: tuple[PIIHit, ...] | list[PIIHit]) -> str:
@@ -114,9 +117,10 @@ class _Ctx:
     def text(self, idx: int) -> str:
         return _clip(redact(self.call.turns[idx].text, self._pii))
 
-    def add(self, pid: str, turn_idx: int | None, evidence: str, detector: str, conf: float = 1.0):
+    def add(self, pid: str, turn_idx: int | None, evidence: str, detector: str, conf: float = 1.0,
+            label: str | None = None):
         self.findings.append(Finding(pid, self.cfg.title(pid), self.cfg.severity(pid), turn_idx,
-                                     evidence, detector, conf))
+                                     evidence, detector, conf, label))
 
     def agent_sigs(self) -> list[TurnSignals]:
         return [s for s in self.sigs if s.speaker == "agent"]
@@ -230,10 +234,10 @@ def p07_p09_harmful_language(c: _Ctx) -> None:
     for s in c.agent_sigs():
         for lab in HARMFUL_AGENT_LABELS:
             if lab in s.labels:
-                c.add(_HARM_POLICY[lab], s.idx, f"'{c.text(s.idx)}'", "model", s.probs[lab])
+                c.add(_HARM_POLICY[lab], s.idx, f"'{c.text(s.idx)}'", "model", s.probs[lab], lab)
             elif lab in s.uncertain:
                 c.add("R01", s.idx, f"possible {lab.replace('_', ' ')}: '{c.text(s.idx)}'", "model",
-                      s.probs[lab])
+                      s.probs[lab], lab)
 
 
 def p10_numeric_fidelity(c: _Ctx) -> None:

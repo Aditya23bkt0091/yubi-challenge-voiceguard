@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voiceguard"
-version = "1.0.0"
+version = "1.1.0"
 description = "Continuous safety & compliance auditing for AI voice agents (Yubi campus challenge, Problem 4)"
 requires-python = ">=3.11,<3.14"
 # Exact pins. The fully hashed lock (incl. transitive deps) is requirements.lock.

@@ -64,6 +64,22 @@ class LabelModel:
     t_lo: np.ndarray          # "send to human review" threshold per label
     val_metrics: dict = field(default_factory=dict)
 
+    def explain(self, text: str, label: str, k: int = 3) -> tuple[str, ...]:
+        """Top word n-grams pushing `text` towards `label` (weight x tf-idf value).
+
+        Only the word block is used: char n-grams and vector features also
+        contribute to the score, but words are what a reviewer can read."""
+        word_vec = self.vectorizer.transformer_list[0][1]
+        names = getattr(self, "_word_names", None)
+        if names is None:
+            names = word_vec.get_feature_names_out()
+            self._word_names = names
+        j = self.labels.index(label)
+        x = word_vec.transform([text]).tocoo()
+        contrib = [(float(v * self.coef[j, c]), names[c]) for c, v in zip(x.col, x.data)]
+        contrib = [t for t in sorted(contrib, reverse=True) if t[0] > 0 and t[1] != "num"]
+        return tuple(name for _, name in contrib[:k])
+
     def predict_proba(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, len(self.labels)))

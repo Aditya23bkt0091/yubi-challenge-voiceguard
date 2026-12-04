@@ -10,7 +10,7 @@ verdict = max over findings of rank(severity). It is a pure max, so:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .perception import PerceptionModels, TurnSignals, perceive_batch
 from .policies import Finding, PolicyConfig, evaluate_policies
@@ -84,6 +84,16 @@ def audit_calls(calls: list[Call], models: PerceptionModels, cfg: PolicyConfig) 
             except Exception as exc:  # noqa: BLE001
                 out.append(fail_closed(call, cfg, exc))
                 continue
-            out.append(audit_one(call, sigs, cfg))
+            out.append(explain_findings(audit_one(call, sigs, cfg), models))
         return out
-    return [audit_one(c, s, cfg) for c, s in zip(calls, batch_sigs)]
+    return [explain_findings(audit_one(c, s, cfg), models) for c, s in zip(calls, batch_sigs)]
+
+
+def explain_findings(res: AuditResult, models: PerceptionModels) -> AuditResult:
+    """Attach the words that drove each model-based finding (explainability)."""
+    try:
+        res.findings = [replace(f, why=models.agent.explain(res.call.turns[f.turn_idx].text, f.label))
+                        if f.label and f.turn_idx is not None else f for f in res.findings]
+    except Exception:                 # noqa: BLE001 - explanations are best-effort, never block a verdict
+        pass
+    return res

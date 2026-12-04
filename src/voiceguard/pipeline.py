@@ -21,6 +21,7 @@ from typing import Iterable, Iterator
 from .engine import AuditResult, audit_calls
 from .perception import PerceptionModels
 from .policies import FrequencyTracker, PolicyConfig, load_config
+from .provenance import GENESIS, chain, link, provenance
 from .schema import Call, SchemaError, parse_call
 
 CHUNK = 256
@@ -133,7 +134,9 @@ def run_audit(input_path: str | Path, out_dir: str | Path, model_path: str | Pat
     if accounted != rep.lines_in:
         raise RuntimeError(f"conservation violated: {rep.lines_in} in, {accounted} accounted")
 
-    rows = [r.as_dict() for r in sorted(results, key=lambda r: r.call.call_id)]
+    prov = provenance(PerceptionModels.load(model_path), cfg_path)
+    rows = [{**r.as_dict(), "provenance": prov} for r in sorted(results, key=lambda r: r.call.call_id)]
+    rows, head = chain(rows)                    # tamper-evident hash chain
     with (out / "audits.jsonl").open("w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
@@ -147,6 +150,7 @@ def run_audit(input_path: str | Path, out_dir: str | Path, model_path: str | Pat
     return {
         "lines_in": rep.lines_in, "audited": len(results), "quarantined": len(rep.quarantined),
         "exact_duplicates": rep.exact_duplicates, "verdicts": counts, "workers": workers,
+        "provenance": prov, "log_head_hash": head,
         "ingest_seconds": round(t1 - t0, 3), "audit_seconds": round(t2 - t1, 3),
         "calls_per_second": round(len(results) / max(t2 - t1, 1e-9), 1),
     }
@@ -162,6 +166,8 @@ def stream(model_path: str | Path, cfg_path: str | None = None,
     cfg = load_config(cfg_path)
     models = PerceptionModels.load(model_path)
     tracker = FrequencyTracker(cfg)
+    prov = provenance(models, cfg_path)
+    prev = GENESIS
     seen: dict[str, str] = {}
     for line in src:
         if not line.strip():
@@ -182,5 +188,7 @@ def stream(model_path: str | Path, cfg_path: str | None = None,
         f = tracker.observe(call)
         if f is not None:
             res.add(f)
-        dst.write(json.dumps(res.as_dict(), ensure_ascii=False, sort_keys=True) + "\n")
+        rec = link({**res.as_dict(), "provenance": prov}, prev)
+        prev = rec["chain"]["hash"]
+        dst.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
         dst.flush()
