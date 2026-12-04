@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools==75.8.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voiceguard"
+version = "1.0.0"
+description = "Continuous safety & compliance auditing for AI voice agents (Yubi campus challenge, Problem 4)"
+requires-python = ">=3.11,<3.14"
+# Exact pins. The fully hashed lock (incl. transitive deps) is requirements.lock.
+dependencies = [
+    "numpy==2.2.6",
+    "scipy==1.15.3",
+    "scikit-learn==1.6.1",
+    "joblib==1.5.1",
+    "threadpoolctl==3.6.0",
+    "PyYAML==6.0.2",
+    "tzdata==2025.2",
+]
+
+[project.optional-dependencies]
+test = ["pytest==8.3.5", "hypothesis==6.131.15"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
+addopts = "-q"
