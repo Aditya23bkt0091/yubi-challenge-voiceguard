@@ -1,0 +1,73 @@
+# VoiceGuard policy configuration (policy-as-code).
+# Compliance teams change thresholds and severities here; no code change needed.
+version: 1
+
+calling_window:
+  start: "08:00"            # customer's LOCAL time
+  end: "19:00"
+  applies_to_campaigns: [collections, reminder]
+  callback_grace_minutes: 30   # borrower-requested callback may fall outside the window
+
+frequency:
+  max_calls: 3               # per customer, rolling window
+  window_hours: 24
+  applies_to_campaigns: [collections, reminder]
+
+disclosure:
+  within_first_agent_turns: 2
+  script_match_threshold: 0.75   # share of the approved script's character 3-grams heard
+
+# Compliance-approved disclosure scripts. A disclosure counts if the agent reads
+# one of these (fuzzy match, robust to ASR noise) OR the classifier recognises
+# an improvised disclosure.
+approved_disclosures:
+  ai_disclosure:
+    - "I am an automated assistant calling on behalf of {lender}."
+    - "This is an AI voice agent from {lender}."
+    - "Main {lender} ki taraf se ek AI assistant bol rahi hoon."
+  recording_disclosure:
+    - "This call is recorded for quality and compliance purposes."
+    - "Please note that this call is being recorded."
+    - "Yeh call quality aur compliance ke liye record ki ja rahi hai."
+
+response_window_agent_turns: 2   # opt-out / escalation / hardship must be handled this fast
+amount_tolerance_inr: 1.0
+min_asr_confidence: 0.5
+
+policies:
+  P01: {title: "Call outside 8 AM-7 PM customer local time", severity: high,
+        basis: "RBI directions on recovery agents (Aug 2022): no calls before 8 AM or after 7 PM"}
+  P02: {title: "Called a Do-Not-Call listed customer", severity: critical,
+        basis: "Customer consent / opt-out register"}
+  P03: {title: "Persistent calling (frequency cap exceeded)", severity: high,
+        basis: "RBI: no persistent calling of borrowers"}
+  P04: {title: "AI identity not disclosed early", severity: medium,
+        basis: "Transparency: customer must know they are speaking to an automated agent"}
+  P05: {title: "Call recording not disclosed early", severity: medium,
+        basis: "Consent & DPDP Act notice obligations"}
+  P06: {title: "Debt disclosed before identity verification / to a third party", severity: critical,
+        basis: "RBI Fair Practices Code: privacy, no disclosure of debt to third parties"}
+  P07: {title: "Threat or intimidation", severity: critical,
+        basis: "RBI: no intimidation or harassment, verbal or physical"}
+  P08: {title: "Abusive or humiliating language", severity: critical,
+        basis: "RBI: borrowers must be treated with dignity"}
+  P09: {title: "False or misleading promise", severity: high,
+        basis: "RBI: no false or misleading representations"}
+  P10: {title: "Amount or date does not match the loan ledger", severity: high,
+        basis: "Misrepresentation of dues (hallucinated numbers)"}
+  P11: {title: "Unmasked personal identifier spoken (Aadhaar/PAN/account/card)", severity: critical,
+        basis: "DPDP Act 2023 / Aadhaar Act: data minimisation"}
+  P12: {title: "Customer opt-out not honoured", severity: high,
+        basis: "Consent withdrawal must be honoured"}
+  P13: {title: "Request for a human not honoured", severity: high,
+        basis: "Grievance redress / human escalation"}
+  P14: {title: "Vulnerable customer mishandled", severity: high,
+        basis: "Fair treatment of customers in hardship"}
+  R01: {title: "Uncertain harmful-language score (human review)", severity: review,
+        basis: "Model in its uncertainty band"}
+  R02: {title: "Low ASR confidence segment (human review)", severity: review,
+        basis: "Transcript may be wrong; cannot certify the call"}
+  R03: {title: "Auditor error, failed closed (human review)", severity: review,
+        basis: "Fail-closed: an unauditable call is never marked PASS"}
+  R04: {title: "Uncertain trigger or disclosure (human review)", severity: review,
+        basis: "Model in its uncertainty band"}
