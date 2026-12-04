@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .translit import deva_digits
+
 # --------------------------------------------------------------------------- #
 # Money
 # --------------------------------------------------------------------------- #
@@ -30,6 +32,7 @@ class Amount:
 
 
 def extract_amounts(text: str) -> list[Amount]:
+    text = deva_digits(text)
     found: dict[tuple[int, int], Amount] = {}
     for pat in _AMOUNT_PATTERNS:
         for m in pat.finditer(text):
@@ -73,6 +76,7 @@ def _valid(day: int, month: int) -> bool:
 
 
 def extract_dates(text: str) -> list[DateMention]:
+    text = deva_digits(text)
     out: list[tuple[int, DateMention]] = []
     taken: list[tuple[int, int]] = []
 
@@ -148,6 +152,7 @@ class PIIHit:
 def extract_pii(text: str) -> list[PIIHit]:
     """Find *unmasked* identifiers. Masked forms ("XXXX XXXX 1234") never match."""
     hits: list[PIIHit] = []
+    text = deva_digits(text)
     for m in _DIGIT_RUN.finditer(text):
         digits = re.sub(r"\D", "", m.group(0))
         n = len(digits)
