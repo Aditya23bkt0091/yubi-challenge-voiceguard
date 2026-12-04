@@ -3,7 +3,7 @@
 **Candidate Name:** Aditya Kumar
 **Institution & Roll Identifier:** VIT Vellore | 23BKT0091
 **GitHub Repository Link:** https://github.com/Aditya23bkt0091/yubi-challenge-voiceguard
-**Target Commit Hash:** `COMMIT_SHA`
+**Target Commit Hash:** the SHA given to the coordinator (the commit that adds this line). Code frozen at `8079a07ead766233d54dfd3e0b226f5ece0619c4`; the final commit only records this hash.
 
 ## 1. Problem Definition
 An AI voice agent makes ~100,000 loan calls a day. One bad call (a threat, a 10 PM call, a leaked Aadhaar, a hallucinated amount) is a regulatory incident. The auditor must check every call, explain each finding, never pass a call it could not check, catch a bad agent release early, and ideally stop violations before they are spoken.
