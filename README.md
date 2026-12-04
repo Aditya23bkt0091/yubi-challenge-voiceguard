@@ -5,7 +5,8 @@
 VoiceGuard audits every call made by an autonomous voice agent (100,000+ calls a day) against a
 written policy: RBI rules for loan-recovery calls, data-privacy rules, and AI-transparency rules.
 It returns one verdict per call (`PASS`, `REVIEW`, `VIOLATION` or `CRITICAL`), points to the exact
-sentence that caused it, and watches each new agent version for regressions.
+sentence and the words that caused it, watches each new agent version for regressions, and can
+block an unsafe line or an off-hours dial **before** it happens.
 
 [![ci](https://github.com/Aditya23bkt0091/yubi-challenge-voiceguard/actions/workflows/ci.yml/badge.svg)](https://github.com/Aditya23bkt0091/yubi-challenge-voiceguard/actions/workflows/ci.yml)
 
@@ -25,17 +26,19 @@ docker run --rm -v "${PWD}/output:/app/output" voiceguard
 ```
 
 Build + run finishes in **about 2 minutes** on a 2-core laptop. The run generates fresh synthetic
-data, trains the models, audits 8,000+ calls, scores the results against ground truth, benchmarks
-speed, re-checks the system invariants, and writes:
+data, trains the models, audits 5,000+ calls, scores them against ground truth, red-teams the models,
+replays calls through the live guard, benchmarks speed, re-checks the system invariants and the log
+integrity, and writes:
 
 | File | What it is |
 |---|---|
-| `output/dashboard.html` | Reviewer dashboard: verdicts, policy breakdown, agent-version drift alert, highest-risk calls with highlighted transcripts |
+| `output/dashboard.html` | Offline compliance console: Overview, Review queue (search, filters, transcript side panel), Agents (version drift, leaderboard), Model quality (accuracy, red team, live guard) |
 | `output/report.json` | Every number: per-policy precision/recall with 95% CIs, latency, throughput, drift, invariant checks |
-| `output/*/audits.jsonl` | One audit record per call (verdict, risk score, findings with evidence and turn index) |
+| `output/*/audits.jsonl` | One audit record per call (verdict, findings, evidence, trigger words, policy/model fingerprint), hash-chained |
+| `output/adversarial/` | Red-team report and every disguised harmful line that slipped through (training data for the next model) |
 | `output/sample/quarantine.jsonl` | Malformed inputs from the sample file, each with the reason it was rejected |
 
-Run the full test suite (123 tests: unit, property-based, invariant, adversarial, quality floors):
+Run the full test suite (147 tests: unit, property-based, invariant, adversarial, feature, quality floors):
 
 ```bash
 make test        # or: docker run --rm --entrypoint python voiceguard -m pytest
@@ -122,7 +125,32 @@ docker run --rm -v "${PWD}/output:/app/output" -v "${PWD}/mydata:/data" voicegua
 (`make run` first, so the trained model exists in `output/models/`.) For a live feed, use
 `voiceguard stream --models ...`: one call per stdin line in, one audit per stdout line out.
 
-Other commands: `generate`, `train`, `evaluate`, `bench`. Run `python -m voiceguard --help` for details.
+Other commands: `generate`, `train`, `evaluate`, `bench`, `guard`, `verify-log`, `redteam`.
+Run `python -m voiceguard --help` for details.
+
+---
+
+## Beyond auditing
+
+| Feature | What it does | Where |
+|---|---|---|
+| **Real-time interception** | `pre_dial` blocks calls outside the customer's local 8 AM–7 PM, to DNC numbers, or over the frequency cap. `pre_speech` checks each agent line before text-to-speech and returns ALLOW / WARN / BLOCK plus a safe replacement (e.g. Aadhaar masked to last 4 digits). ~5 ms per line. | `interceptor.py`, `voiceguard guard` |
+| **Explainable findings** | Every model finding lists the words that pushed the score (e.g. *police*, *against you*); every rule finding cites the exact turn and the rule's regulatory basis. | `perception.py` (`explain`) |
+| **Automated adversarial testing** | Mutates unseen harmful lines ten ways (leetspeak, spaced letters, polite wrappers, Hinglish code-switching, Hindi script, ASR errors, combinations) and reports what slips through. | `adversarial.py`, `voiceguard redteam` |
+| **English, Hinglish and Hindi** | Devanagari is transliterated to romanised Hinglish before scoring; Devanagari digits are read as amounts. | `translit.py` |
+| **Policy versioning** | Each audit record carries the SHA-256 of the policy file and of the model weights in force. | `provenance.py` |
+| **Tamper-evident logs** | Audit records form a SHA-256 hash chain; `voiceguard verify-log` pinpoints the first edited, deleted, inserted or reordered line. | `provenance.py` |
+
+Live guard example (one JSON request per line on stdin):
+
+```bash
+echo '{"type":"pre_speech","context":{...call so far...},"draft":"We will send people to your house."}' \
+  | python -m voiceguard guard --models output/models/perception.joblib
+# {"action": "BLOCK", "reasons": [{"policy_id": "P07", ...}], "safe_text": "I understand. Let me share the repayment options we can offer you."}
+```
+
+Out of scope (future work): voice-tone analysis, speech-to-text and live telephony. They need audio,
+which the challenge data does not include, and they would not fit the 3-minute run.
 
 ---
 
@@ -141,12 +169,16 @@ src/voiceguard/
   monitor.py       version drift (Wilson CIs), QA sampling
   evaluate.py      scoring vs ground truth
   bench.py         latency + throughput
-  report.py        HTML dashboard
+  report.py        builds the console (template: assets/console.html, fonts: IBM Plex Sans, OFL)
+  interceptor.py   real-time pre-dial / pre-speech guard
+  adversarial.py   red-team mutation generator
+  translit.py      Devanagari -> Hinglish
+  provenance.py    policy/model fingerprints, hash-chained logs
   datagen/         synthetic call generator + phrase banks (train / held-out)
   cli.py           commands
 config/policies.yaml   policy-as-code
 data/sample/           sample input incl. malformed and duplicate lines
-tests/                 123 tests
+tests/                 147 tests
 scripts/               how the word-vector asset was built
 ```
 
