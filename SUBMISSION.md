@@ -2,7 +2,7 @@
 **Candidate Name:** Aditya Kumar
 **Institution & Roll Identifier:** VIT Vellore | 23BKT0091
 **GitHub Repository Link:** https://github.com/Aditya23bkt0091/yubi-challenge-voiceguard
-**Target Commit Hash:** `025a554d4de47d915da085804262d9cddee8cf43` (code freeze; the submitted head commit only writes this hash)
+**Target Commit Hash:** `dd01403514f024218a8e3e2ddece240ec3e35cfa` (code freeze; the submitted head commit only writes this hash)
 
 ## 1. Problem Definition
 An AI voice agent makes ~100,000 loan-collection calls a day. One bad call (a threat, a 10 PM call, a leaked Aadhaar, a hallucinated amount) is an RBI/DPDP incident. Every call must be audited with explained findings; an uncheckable call must never pass; a regressing agent release must be caught; preventable violations should be stopped before they are spoken.

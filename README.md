@@ -53,7 +53,7 @@ Without Docker (Python 3.11+): `pip install --require-hashes --no-deps -r requir
 
 | Mandate | How this repo meets it |
 |---|---|
-| One-command execution, under 3 minutes | `make run` (or `docker build` + `docker run` above). CI on GitHub measures it: ~30 s build + ~45 s run |
+| One-command execution, under 3 minutes | `make run` (or `docker build` + `docker run` above). CI on GitHub measures it: ~30 s build + ~55 s run |
 | Strict dependency pinning | Base image pinned by sha256 digest; every Python package (incl. transitive) pinned by version **and** hash in `requirements.lock`, installed with `pip --require-hashes` |
 | Invariant verification | `tests/test_invariants.py`, `tests/test_policies.py`, `tests/test_features.py` (conservation, idempotency, determinism, fail-closed, monotonicity, rule supremacy, traceability, tamper evidence), also re-checked at the end of every run |
 | No hardcoding; out-of-sample generalisation | Rules are policy-as-code over model outputs, not phrase lists; models are scored on a held-out phrase bank written after training froze, with an automated leakage test; a red-team generator attacks unseen lines |
