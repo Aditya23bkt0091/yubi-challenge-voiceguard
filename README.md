@@ -38,7 +38,7 @@ integrity, and writes:
 | `output/adversarial/` | Red-team report and every disguised harmful line that slipped through (training data for the next model) |
 | `output/sample/quarantine.jsonl` | Malformed inputs from the sample file, each with the reason it was rejected |
 
-Run the full test suite (147 tests: unit, property-based, invariant, adversarial, feature, quality floors):
+Run the full test suite (148 tests: unit, property-based, invariant, adversarial, feature, quality floors):
 
 ```bash
 make test        # or: docker run --rm --entrypoint python voiceguard -m pytest
@@ -53,7 +53,7 @@ Without Docker (Python 3.11+): `pip install --require-hashes --no-deps -r requir
 
 | Mandate | How this repo meets it |
 |---|---|
-| One-command execution, under 3 minutes | `make run` (or `docker build` + `docker run` above). CI on GitHub measures it: ~30 s build + ~60 s run |
+| One-command execution, under 3 minutes | `make run` (or `docker build` + `docker run` above). CI on GitHub measures it: ~30 s build + ~45 s run |
 | Strict dependency pinning | Base image pinned by sha256 digest; every Python package (incl. transitive) pinned by version **and** hash in `requirements.lock`, installed with `pip --require-hashes` |
 | Invariant verification | `tests/test_invariants.py`, `tests/test_policies.py`, `tests/test_features.py` (conservation, idempotency, determinism, fail-closed, monotonicity, rule supremacy, traceability, tamper evidence), also re-checked at the end of every run |
 | No hardcoding; out-of-sample generalisation | Rules are policy-as-code over model outputs, not phrase lists; models are scored on a held-out phrase bank written after training froze, with an automated leakage test; a red-team generator attacks unseen lines |
@@ -190,7 +190,7 @@ src/voiceguard/
   cli.py           commands
 config/policies.yaml   policy-as-code
 data/sample/           sample input incl. malformed and duplicate lines
-tests/                 147 tests
+tests/                 148 tests
 scripts/               how the word-vector asset was built
 ```
 

@@ -32,7 +32,7 @@ An AI voice agent makes ~100,000 loan-collection calls a day. One bad call (a th
 ## 5. Invariants, Concurrency & Edge Conditions
 **Concurrency:** stateless worker processes audit 256-call chunks; the stateful frequency rule runs afterwards in one chronological pass; output is sorted; the log has a single writer.
 
-**Invariants** (147 tests incl. Hypothesis, re-checked every run):
+**Invariants** (148 tests incl. Hypothesis, re-checked every run):
 - **Conservation:** lines = audited + quarantined + duplicates; idempotent re-delivery.
 - **Determinism:** byte-identical for 1 vs N workers and shuffled input.
 - **Fail-closed:** errors give REVIEW/BLOCK, never PASS/ALLOW.
@@ -55,8 +55,8 @@ The stress bank was written after training froze; a test enforces zero shared wo
 - **Rules/extractors:** 100% precision and recall. Stress-set threats: 45%/48% precision/recall, yet 93% of those calls are not passed.
 - **Calibration:** CV calibration error ≤ 0.053 per label.
 - **Red team:** 2,500 mutants; 11.8% evade; polite wrapper 41%, leetspeak 0%.
-- **Guard:** blocks 100% (familiar) / 20% (stress) of harmful lines; 2.8% false blocks; p95 5.1 ms.
-- **Speed:** p99 6.7 ms per call; 979 calls/s (100k in 102 s).
+- **Guard:** blocks 100% (familiar) / 20% (stress) of harmful lines; 2.8% false blocks; p95 4.4 ms.
+- **Speed:** p99 10.1 ms per call; 911 calls/s (100k in 110 s).
 - **Drift:** canary 52.5% vs 37.2%.
 
 ## 7. Trade-Off Analysis & Scalability Limits

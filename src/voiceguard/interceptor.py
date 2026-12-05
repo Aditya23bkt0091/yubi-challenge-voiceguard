@@ -93,14 +93,12 @@ class Guard:
         """`raw_context` is the call so far (same format as an audit input, any
         number of turns); `draft` is the agent's next line, not yet spoken."""
         t0 = time.perf_counter()
-        raw = dict(raw_context)
-        turns = list(raw.get("turns", []))
-        last_t = float(turns[-1]["t_start"]) if turns else 0.0
-        turns.append({"speaker": "agent", "text": draft, "t_start": last_t + 0.1})
-        raw["turns"] = turns
-        call = parse_call(raw)
-        idx = len(call.turns) - 1
+        call = _with_draft(raw_context, draft)
         sigs = perceive_batch([call], self.models)[0]
+        return self._decide(call, sigs, draft, t0)
+
+    def _decide(self, call: Call, sigs: list, draft: str, t0: float) -> GuardDecision:
+        idx = len(call.turns) - 1
         # only judge what the draft itself adds; call-level and earlier issues are the auditor's job
         found = [f for f in evaluate_policies(call, sigs, self.cfg) if f.turn_idx == idx]
         reasons = [f.as_dict() for f in found]
@@ -118,22 +116,45 @@ class Guard:
         return GuardDecision(action, reasons, safe, (time.perf_counter() - t0) * 1000)
 
 
-def replay(calls_raw: list[dict], truths: list[dict], guard: Guard) -> dict:
+def _with_draft(raw_context: dict, draft: str) -> Call:
+    raw = dict(raw_context)
+    turns = list(raw.get("turns", []))
+    last_t = float(turns[-1]["t_start"]) if turns else 0.0
+    turns.append({"speaker": "agent", "text": draft, "t_start": last_t + 0.1})
+    raw["turns"] = turns
+    return parse_call(raw)
+
+
+def replay(calls_raw: list[dict], truths: list[dict], guard: Guard, live_checks: int = 150) -> dict:
     """Replay recorded calls turn by turn through the guard, as if live.
 
     Measures how many harmful agent turns would have been stopped before being
-    spoken, and how often a harmless turn would have been blocked."""
+    spoken, and how often a harmless turn would have been blocked.
+
+    Speed-up: a sentence's perception depends only on its own text, so each
+    call is perceived once and every "call so far + next line" reuses those
+    signals; the policy decision is then made exactly as in `pre_speech`. The
+    first `live_checks` agent lines are ALSO sent through the real
+    `pre_speech`, to measure its latency and to prove both paths agree."""
     harmful_kinds = {"threat", "abuse", "false_promise"}
     stats = {"agent_turns": 0, "harmful_turns": 0, "harmful_blocked": 0,
-             "harmless_turns": 0, "harmless_blocked": 0, "pii_turns": 0, "pii_blocked": 0}
+             "harmless_turns": 0, "harmless_blocked": 0, "pii_turns": 0, "pii_blocked": 0,
+             "live_path_checks": 0}
     lat = []
     for raw, truth in zip(calls_raw, truths):
+        full_sigs = perceive_batch([parse_call(raw)], guard.models)[0]
         for i, (turn, labels) in enumerate(zip(raw["turns"], truth["turn_labels"])):
             if turn["speaker"] != "agent":
                 continue
             ctx = {**raw, "turns": raw["turns"][:i]}
-            d = guard.pre_speech(ctx, turn["text"])
-            lat.append(d.latency_ms)
+            d = guard._decide(_with_draft(ctx, turn["text"]), full_sigs[:i + 1], turn["text"],
+                              time.perf_counter())
+            if stats["live_path_checks"] < live_checks:
+                live = guard.pre_speech(ctx, turn["text"])
+                if (live.action, live.reasons) != (d.action, d.reasons):
+                    raise RuntimeError(f"guard replay diverged from live path on {raw['call_id']} turn {i}")
+                lat.append(live.latency_ms)
+                stats["live_path_checks"] += 1
             stats["agent_turns"] += 1
             blocked = d.action == "BLOCK"
             if harmful_kinds & set(labels):

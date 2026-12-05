@@ -180,3 +180,11 @@ def test_console_is_offline_and_never_shows_full_identifiers(tmp_path):
     html = out.read_text()
     assert aadhaar not in html and aadhaar.replace(" ", "") not in html
     assert "http://" not in html.replace("http://www.w3.org", "") and "https://" not in html
+
+
+def test_fast_guard_replay_matches_live_guard_exactly(models, cfg):
+    """The replay reuses per-sentence perception; every decision must equal pre_speech's."""
+    from voiceguard.interceptor import replay
+    calls, truths = generate(25, 12, "heldout")
+    stats = replay(calls, truths, Guard(models, cfg), live_checks=10_000)   # check every line
+    assert stats["live_path_checks"] == stats["agent_turns"] > 0

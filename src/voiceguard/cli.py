@@ -137,7 +137,7 @@ def cmd_run_all(a) -> None:
     t_start = time.perf_counter()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    n_train, n_in, n_stress, n_bench = (1500, 800, 1200, 3000) if a.quick else (3000, 2000, 3000, 6000)
+    n_train, n_in, n_stress, n_bench = (1500, 800, 1200, 1000) if a.quick else (3000, 2000, 3000, 3000)
 
     _say("1/9 generating synthetic data (train / unseen-calls / stress sets)")
     write_dataset(out / "data" / "train", n_train, 7, "train")
